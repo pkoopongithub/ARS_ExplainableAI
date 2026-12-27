@@ -1,0 +1,44 @@
+============================================================
+Fehler: ModuleNotFoundError: No module named 'arsxai_tab_parser'
+Traceback (most recent call last):
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_3\arsxai_app.py", line 135, in main
+    from arsxai_gui import ARSXAIMainWindow
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_3\arsxai_gui.py", line 46, in <module>
+    from arsxai_tab_parser import ParserTab
+ModuleNotFoundError: No module named 'arsxai_tab_parser'
+============================================================
+Fehler: ModuleNotFoundError: No module named 'arsxai_parser'
+Traceback (most recent call last):
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_3\arsxai_app.py", line 135, in main
+    from arsxai_gui import ARSXAIMainWindow
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_3\arsxai_gui.py", line 46, in <module>
+    from arsxai_tab_parser import ParserTab
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_3\arsxai_tab_parser.py", line 14, in <module>
+    from arsxai_parser import parse_with_diagnostics, parse_chain_string
+ModuleNotFoundError: No module named 'arsxai_parser'
+============================================================
+Fehler: ModuleNotFoundError: No module named 'arsxai_tab_rules'
+Traceback (most recent call last):
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_3\arsxai_app.py", line 135, in main
+    from arsxai_gui import ARSXAIMainWindow
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_3\arsxai_gui.py", line 47, in <module>
+    from arsxai_tab_rules import ProductionRulesTab
+ModuleNotFoundError: No module named 'arsxai_tab_rules'
+============================================================
+Fehler: ModuleNotFoundError: No module named 'arsxai_tab_transforms'
+Traceback (most recent call last):
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_5\arsxai_app.py", line 135, in main
+    from arsxai_gui import ARSXAIMainWindow
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_5\arsxai_gui.py", line 42, in <module>
+    from arsxai_tab_transforms import TransformsTab
+ModuleNotFoundError: No module named 'arsxai_tab_transforms'
+============================================================
+Fehler: ModuleNotFoundError: No module named 'arsxai_grammar_transforms'
+Traceback (most recent call last):
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_5\arsxai_app.py", line 135, in main
+    from arsxai_gui import ARSXAIMainWindow
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_5\arsxai_gui.py", line 42, in <module>
+    from arsxai_tab_transforms import TransformsTab
+  File "C:\Users\User\Documents\tlf\algorithmisch-rekursive-sequenzanalyse\ARS_ExplainableAI\ARSAXImodularLRM_5\arsxai_tab_transforms.py", line 22, in <module>
+    from arsxai_grammar_transforms import (
+ModuleNotFoundError: No module named 'arsxai_grammar_transforms'

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ARSXAI
+GenericName=Qualitative Sequenzanalyse
+Comment=ARSXAI – Qualitative Sequenzanalyse mit Explainable AI und LRM
+Exec=python3 /PFAD/ZUM/ORDNER/arsxai_app.py
+Icon=accessories-text-editor
+Terminal=false
+Categories=Education;Science;Research;
+StartupNotify=true

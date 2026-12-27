@@ -1,0 +1,227 @@
+
+Prio	Was	Aufwand	Warum
+1	CSV-Export + Voll-Grammatik-JSON (#1 + II)	~1,5 Tage	Beide sind „Export-Pipeline". Ohne sie bleibt die Anwendung eine Insel – und ohne den Voll-JSON ist die Grammatik nur als Text exportierbar, nicht als maschinenlesbare Struktur.
+2	Test-Suite (Smoke-Tests) (I)	~1–2 Tage	Nicht „akut", aber bei der jetzigen Codebasis unverzichtbar. Mindestens: jeder Tab lädt, jeder Project-Methoden-Aufruf funktioniert mit example_project. Verhindert Regressionen bei allen weiteren Schritten.
+3	NIST-XAI-Dashboard + Sensitivitätsanalyse (#2 + IV)	~2–3 Tage	Beide sind methodologische Berichterstattung. Das Dashboard zeigt Coverage / Escalation Rate / Confidence Distribution; die Sensitivität zeigt, wie stabil die Grammatik unter Parameteränderung ist. Gehört in dieselbe Auswertung.
+4	Triangulations-Auditor (#3)	~2 Tage	Werkzeug für die Kodier-Dissens-Diskussion (Drei-Wege-Matrix, Priorisierung, Export).
+5	Import ELAN / EXMARaLDA / CHAT (III)	~2–3 Tage	Anschlussfähigkeit für Praxis. Größter Einzelhebel für tatsächliche Nutzung durch qualitative Forscher:innen – sie arbeiten fast alle mit ELAN oder EXMARaLDA.
+6	Trace-Konsistenzprüfung (#4)	~1 Tag	Erster Schritt zur Trace-Verifikation (6a: strukturelle Konsistenz).
+7	PyInstaller (#5)	~1 Tag	Komfort, nicht Methodik.
+8	UI-Sprachumschaltung (V)	~1 Tag	Internationalisierung – niedrige Priorität für deutschsprachige Forschung.
+9	CNF-Normalisierung (#6)	~2–3 Tage	Analyse-Werkzeug, kein Muss.
+
+
+
+
+# Weitere Optimierungs- und Implementierungspotenziale
+
+Ich habe die Punkte in **acht Kategorien** sortiert und jeweils Aufwand/Nutzen markiert. Die wichtigsten sind am Ende in einer **Priorisierungsempfehlung** zusammengefasst.
+
+---
+
+## 1. Performance und technische Optimierung
+
+| # | Punkt | Aufwand | Nutzen |
+|:---:|---|:---:|---|
+| 1.1 | **Inkrementelle Grammatik-Induktion**: Bei jedem Training wird die ganze Grammatik neu induziert. Bei 10+ Transkripten dauert das spürbar. Alternative: bei neuem Transkript die bestehende Grammatik erweitern, statt von Null zu starten. Methodologisch heikel (die Induktion ist deterministisch), aber technisch machbar. | ~2 Tage | hoch bei großen Korpora |
+| 1.2 | **API-Antwort-Cache**: Wenn ein Turn mehrfach analysiert wird (z. B. nach Kategorie-Merge oder erneutem Lauf), wird derselbe API-Aufruf wiederholt. Ein Cache (`turn_hash → response`) spart API-Kosten. | ~0,5 Tage | hoch bei iterativer Arbeit |
+| 1.3 | **Streaming von LRM-Antworten**: Bei langsamen Modellen sieht der Nutzer aktuell 30–60 Sekunden nichts. SSE-Streaming würde Text live anzeigen. Erfordert Umbau von `_call_api`. | ~2 Tage | mittel (UX) |
+| 1.4 | **Batching** (wenn API es unterstützt): mehrere Turns in einem Aufruf. Reduziert Rate-Limit-Probleme. Erfordert Umstellung des `observed_history`-Modells. | ~1 Tag | hoch bei Rate-Limits |
+| 1.5 | **Retry mit Jitter**: Aktuell `time.sleep(2 ** attempt)` – deterministisch. Bei Rate-Limits kann das kollidieren. Besser: `sleep(base * (2 ** attempt) + random.uniform(0, 1))`. | ~0,1 Tag | mittel |
+| 1.6 | **Lazy Loading von Tabs**: Alle 13 Tabs werden beim Start instanziiert. Bei langsamen Rechnern verzögert das den Start. Alternative: Tab-Inhalt erst beim ersten Klick aufbauen. | ~1 Tag | mittel |
+| 1.7 | **Persistenz-Optimierung**: `project.json` wird bei jedem `save()` komplett geschrieben. Bei großen Projekten (1000+ Turns) wird das langsam. Alternative: inkrementelles Schreiben oder SQLite. | ~3 Tage | hoch bei großen Projekten |
+| 1.8 | **Fortschrittsbalken für alle langen Operationen**: Aktuell nur für LRM und Training. Grammatik-Induktion mit 50 Ketten kann 10+ Sekunden dauern – ohne Fortschritt. | ~0,5 Tage | mittel |
+
+---
+
+## 2. Methodologische und statistische Analyse
+
+| # | Punkt | Aufwand | Nutzen |
+|:---:|---|:---:|---|
+| 2.1 | **Übergangsmatrix mit Signifikanztest**: Aktuell wird die Bigramm-Matrix gebaut (`ars20.transitions`), aber kein Chi²-Test, kein p-Wert. Für Publikationen wichtig: sind die Übergänge statistisch signifikant oder Zufall? | ~1 Tag | hoch |
+| 2.2 | **Kreuzvalidierung**: Grammatik auf 70 % der Ketten trainieren, auf 30 % testen – Overfitting erkennen. `GrammarInducer` ist deterministisch, aber die Frage „generalisiert die Grammatik?" ist offen. | ~1 Tag | hoch |
+| 2.3 | **Bootstrap-Konfidenzintervalle**: Für Cohen's Kappa, Grammatik-Konfidenz, Musterhäufigkeiten. 1000-faches Resampling, dann 95-%-KI ausgeben. | ~1 Tag | hoch für Publikation |
+| 2.4 | **Erweiterte Reliabilitätsmaße**: Aktuell nur Cohen's Kappa (2 Rater). Für >2 Rater: Fleiss' Kappa. Für ordinale Kategorien: gewichteter Kappa. Für beliebige Rater: Krippendorff's Alpha. | ~1 Tag | mittel |
+| 2.5 | **Sequenz-Distanz-Metriken**: Levenshtein, Optimal Matching, Jaccard zwischen Transkripten. Zeigt, welche Transkripte ähnlich sind. | ~1 Tag | mittel |
+| 2.6 | **Cluster-Analyse über Transkripte**: Auf Basis der Sequenz-Distanzen. Zeigt Gruppen von Transkripten (z. B. „Standard-Verkaufsgespräch" vs. „mit Upselling"). | ~2 Tage | mittel |
+| 2.7 | **Netzwerk-Analyse der Kategorienübergänge**: Graph mit Kategorien als Knoten, Übergänge als Kanten. Centrality, Communities, Bridges. Mit `networkx` schnell machbar. | ~1 Tag | mittel |
+| 2.8 | **Entropie und Perplexität**: Wie vorhersagbar ist die nächste Kategorie? Wie gut sagt die Grammatik neue Ketten voraus? | ~1 Tag | mittel |
+| 2.9 | **Konfundierungsanalyse**: Wird die Grammatik durch Transkript-Länge, Sprecherzahl, Interaktionstyp verzerrt? | ~1 Tag | mittel |
+| 2.10 | **Vergleich mit Baseline**: Einfaches Bigramm-Modell vs. PCFG – zeigt, ob die Grammatik Mehrwert bringt. | ~0,5 Tage | hoch für Publikation |
+
+---
+
+## 3. Daten- und Integrationslücken
+
+| # | Punkt | Aufwand | Nutzen |
+|:---:|---|:---:|---|
+| 3.1 | **Volltextsuche über alle Transkripte**: Aktuell nur im aktuellen Editor. Bei 10+ Transkripten fehlt die projektweite Suche. | ~0,5 Tage | hoch |
+| 3.2 | **Sortierbare Tabellen**: Muster, Regeln, Interakte – aktuell feste Reihenfolge. Klick auf Spaltenkopf würde sortieren. | ~0,5 Tage | mittel |
+| 3.3 | **Filter in Tabellen**: „Zeige nur Muster mit Häufigkeit > 50 %", „Zeige nur Kategorien mit Verwendungszähler > 0". | ~1 Tag | mittel |
+| 3.4 | **Kopier-Buttons**: Einzelne Zeilen oder Zellen in die Zwischenablage kopieren (z. B. ein Muster als Text). | ~0,5 Tage | mittel |
+| 3.5 | **Glossar / Kategorienverzeichnis**: Automatisch generierte Liste aller Kategorien mit Definitionen, Beispielen, Verwendungszähler – als PDF/HTML exportierbar. | ~1 Tag | mittel |
+| 3.6 | **Kodierbogen-Import**: Die 1995er Kodierbögen sind als PDF/Fotos vorhanden. Ein Tool, das handschriftliche Kodierungen in `readings_log` überträgt (manuell oder halbautomatisch). | ~3 Tage | hoch für historische Arbeit |
+| 3.7 | **Multi-Coder-Modus**: Mehrere Kodierer:innen im selben Projekt (mit User-Tracking). Voraussetzung für Triangulations-Auditor. | ~2 Tage | hoch |
+| 3.8 | **Projekt-Vorlagen**: Templates für verschiedene Transkriptionsformate (z. B. „Verkaufsgespräch", „Therapiegespräch", „Unterricht"). | ~0,5 Tage | mittel |
+| 3.9 | **Git-Integration**: Automatisches Commiten von `project.json` bei jeder Version. Für Reproduzierbarkeit und Kollaboration. | ~1 Tag | mittel |
+| 3.10 | **Lokale LLM-Anleitung**: Aktuell funktioniert jeder OpenAI-kompatible Endpunkt (also auch Ollama). Aber die Anleitung fehlt. Explizite Dokumentation für Ollama, LM Studio, vLLM. | ~0,5 Tage | hoch für Datenschutz |
+
+---
+
+## 4. UI und UX
+
+| # | Punkt | Aufwand | Nutzen |
+|:---:|---|:---:|---|
+| 4.1 | **Undo für alle Operationen**: Aktuell nur Transkript-Editor und Grammatik-Operationen. Kategorien-Rename/Merge, Framing-Änderungen, Metadaten-Edits haben kein Undo. | ~2 Tage | mittel |
+| 4.2 | **Kontextmenüs (Rechtsklick)** in allen Tabs: Tabellen, Listboxen, Editor. | ~1 Tag | mittel |
+| 4.3 | **Interaktive Netzwerk-Visualisierung**: Aktuell statische matplotlib-Figuren. Mit `pyvis` oder `networkx` + `mplcursors` interaktiv (Zoom, Filter, Tooltips). | ~2 Tage | mittel |
+| 4.4 | **Zeitstrahl-Ansicht**: Wenn Zeitmarken vorhanden (Stufe 3), eine Timeline-Visualisierung: Sprecher über Zeit, Pausen, Überlappungen. | ~1 Tag | mittel |
+| 4.5 | **Vergleichsansicht**: Zwei Transkripte nebeneinander – gemeinsame Kategorien, Unterschiede. | ~1,5 Tage | mittel |
+| 4.6 | **Erweiterte Tastaturkürzel**: Strg+1…9 für Tabs, Strg+P für Schnellstart, F5 für Aktualisieren. | ~0,5 Tage | niedrig |
+| 4.7 | **Dark Mode**: `ttk.Style` mit dunklem Theme. | ~0,5 Tage | niedrig |
+| 4.8 | **Direkter PDF-Export** aus der Anwendung (aktuell nur via `md.bat`): für Berichte und Screenshots. | ~1 Tag | mittel |
+| 4.9 | **Interaktive Tour**: Beim ersten Start geführte Tour durch die 13 Tabs. | ~1 Tag | mittel für Einsteiger |
+| 4.10 | **Benachrichtigungen**: Toast-Meldungen statt `status_var` (die nach 200 ms verschwindet). | ~0,5 Tage | niedrig |
+
+---
+
+## 5. Zuverlässigkeit und Persistenz
+
+| # | Punkt | Aufwand | Nutzen |
+|:---:|---|:---:|---|
+| 5.1 | **Automatisches Backup**: Aktuell nur ein `.autosave`. Mehrere rotierende Backups (z. B. `.autosave.1`, `.autosave.2`, …). | ~0,5 Tage | hoch |
+| 5.2 | **Projekt-Snapshots**: Automatische Zeitstempel-Snapshots von `project.json` bei jedem Speichern (z. B. `snapshots/2026-12-27_1405.json`). | ~0,5 Tage | hoch |
+| 5.3 | **Reparatur-Modus**: Wenn `project.json` beschädigt ist, teilweise wiederherstellen (transcripts retten, chains leer). | ~1 Tag | mittel |
+| 5.4 | **File-Lock**: Wenn zwei Instanzen dasselbe Projekt öffnen, warnen. Aktuell könnte die zweite die erste überschreiben. | ~0,5 Tage | hoch |
+| 5.5 | **Thread-Safety-Audit**: Worker-Threads rufen `root.after(0, ...)`, aber nicht alle Tabs sind thread-safe. Ein systematischer Audit würde versteckte Races finden. | ~1 Tag | hoch (verhindert sporadische Bugs) |
+| 5.6 | **Konfigurations-Reload**: `autosave_minutes` wird beim Start gelesen, aber nicht aktualisiert, wenn der Nutzer sie ändert (ohne Neustart). | ~0,2 Tage | niedrig |
+
+---
+
+## 6. Code-Qualität und DevOps
+
+| # | Punkt | Aufwand | Nutzen |
+|:---:|---|:---:|---|
+| 6.1 | **Vollständige Type Hints**: Teilweise vorhanden, nicht überall. `mypy` würde Inkonsistenzen finden. | ~1 Tag | mittel |
+| 6.2 | **Linting** (ruff, flake8): Findet ungenutzte Variablen, ungenutzte Imports, Style-Probleme. | ~0,5 Tage | mittel |
+| 6.3 | **Pre-commit-Hooks**: Automatisch lint/format vor jedem Commit. | ~0,2 Tage | mittel |
+| 6.4 | **CI/CD** (GitHub Actions): Tests + Lint bei jedem Push. | ~0,5 Tage | hoch |
+| 6.5 | **Strukturiertes Logging**: Aktuell nur `arsxai_error.log` mit Tracebacks. Ein `logging`-Modul mit Levels (DEBUG, INFO, WARNING, ERROR) und Rotation. | ~1 Tag | mittel |
+| 6.6 | **Plugin-Architektur**: Für zukünftige Module (z. B. neue Parser, neue Visualisierungen). Aktuell ist alles hart verdrahtet. | ~3 Tage | langfristig hoch |
+| 6.7 | **API-Referenz**: Docstrings als Sphinx/MkDocs-Doku rendern. | ~0,5 Tage | mittel für Entwickler |
+
+---
+
+## 7. Sicherheit und Datenschutz
+
+| # | Punkt | Aufwand | Nutzen |
+|:---:|---|:---:|---|
+| 7.1 | **API-Key-Verschlüsselung**: Aktuell Klartext in `config.json`. Mit `keyring` (OS-Keychain) oder einem Master-Passwort verschlüsseln. | ~1 Tag | hoch für sensible Umgebungen |
+| 7.2 | **Verschlüsselte Projekt-Dateien**: Für sensible Transkripte (z. B. Therapiegespräche). `cryptography.fernet` mit Passphrase. | ~2 Tage | hoch für sensible Daten |
+| 7.3 | **PII-Filter vor API-Versand**: Automatische Erkennung von Namen, Adressen, Telefonnummern – Ersetzung durch Platzhalter vor dem Senden an das LRM. | ~2 Tage | hoch für Datenschutz |
+| 7.4 | **Audit-Log für Multi-User**: Wer hat wann was geändert? | ~1 Tag | hoch für Kollaboration |
+| 7.5 | **Option „Offline-Modus"**: Verhindert jeden API-Aufruf, auch versehentlich. | ~0,2 Tage | mittel |
+
+---
+
+## 8. Features aus dem Artikel, die noch nicht implementiert sind
+
+Diese Punkte wurden im ERIA-Artikel als Vision genannt, aber nie umgesetzt. Sie sind **keine** kleinen Lücken – es sind Forschungsprogramme.
+
+| # | Punkt | Aufwand | Nutzen |
+|:---:|---|:---:|---|
+| 8.1 | **Counterfactual Explorer** (CGTI Phase 3): Generator für „Missing Cases" – Ketten, die die Grammatik erlaubt, aber im Korpus nicht vorkommen. Systematische Exploration. | ~3 Tage | hoch für Methodik |
+| 8.2 | **LTL-Model-Checker**: Temporale Logik über Sequenzen (z. B. „VAA → ◇ KBBd"). Aktuell nur konstitutive Regeln. | ~3 Tage | hoch für Methodik |
+| 8.3 | **Vollständige AQSA-Operatoren**: Aktuell nur konstitutive Regel + t+1-Prüfung. Die anderen drei (Counterfactual, Narrative, Contrastive) fehlen. | ~3 Tage | hoch |
+| 8.4 | **INTERLUDE-Token**: Aus dem 1995er Kodierbogen – nicht-transaktionale Einschübe. Aktuell werden sie als normale Turns klassifiziert. | ~1 Tag | mittel |
+| 8.5 | **Strategie B (Living Corpus Framing)**: Projekt-Framing wird bei jedem neuen Transkript neu abgeleitet. Aktuell nur Strategie A (frozen). | ~1 Tag | niedrig (methodologisch umstritten) |
+| 8.6 | **DeepProbLog-Kalibrierung**: Regelgewichte end-to-end unter harten Constraints. Forschungsprogramm. | Wochen | hoch für Forschung |
+| 8.7 | **Interkoder-Dissense auflösen** (nicht nur messen): Forschungsprogramm – die Auflösung ist hermeneutische Arbeit. | Wochen | hoch für Methodik |
+
+---
+
+## Priorisierungsempfehlung (konsolidiert)
+
+Die folgenden Punkte würde ich in den nächsten 3–6 Monaten angehen. Sie sind nach **Nutzen/Aufwand** sortiert.
+
+### Kurzfristig (1–2 Wochen)
+
+| Prio | Punkt | Aufwand | Warum |
+|:---:|---|:---:|---|
+| **1** | **CSV-Export + Voll-Grammatik-JSON** (bereits empfohlen) | ~1,5 Tage | Export-Pipeline vollständig |
+| **2** | **Test-Suite** (Smoke-Tests) | ~1–2 Tage | Regressionsschutz für alles Weitere |
+| **3** | **API-Antwort-Cache** (1.2) | ~0,5 Tage | spart API-Kosten bei iterativer Arbeit |
+| **4** | **Retry mit Jitter** (1.5) | ~0,1 Tage | verhindert Rate-Limit-Kollisionen |
+| **5** | **File-Lock** (5.4) | ~0,5 Tage | verhindert versehentliches Überschreiben |
+| **6** | **Automatische Snapshots** (5.2) | ~0,5 Tage | Datenverlust bei Absturz minimieren |
+
+### Mittelfristig (3–6 Wochen)
+
+| Prio | Punkt | Aufwand | Warum |
+|:---:|---|:---:|---|
+| **7** | **NIST-XAI-Dashboard + Sensitivitätsanalyse** | ~2–3 Tage | methodologische Berichterstattung |
+| **8** | **Triangulations-Auditor** | ~2 Tage | Kodier-Dissens-Werkzeug |
+| **9** | **Übergangsmatrix + Chi²-Test** (2.1) | ~1 Tag | statistische Signifikanz |
+| **10** | **Kreuzvalidierung + Bootstrap-KI** (2.2, 2.3) | ~2 Tage | Publikationsqualität |
+| **11** | **Volltextsuche + sortierbare Tabellen** (3.1, 3.2) | ~1 Tag | Alltagsnutzen |
+| **12** | **ELAN/EXMARaLDA-Import** | ~2–3 Tage | Anschlussfähigkeit |
+| **13** | **Vergleich mit Baseline** (2.10) | ~0,5 Tage | zeigt Mehrwert der Grammatik |
+| **14** | **Trace-Konsistenzprüfung** (6a) | ~1 Tag | erster Schritt zur Trace-Verifikation |
+| **15** | **Kontextmenüs + Undo** (4.1, 4.2) | ~3 Tage | UX-Konsistenz |
+
+### Langfristig (6+ Monate)
+
+| Prio | Punkt | Aufwand | Warum |
+|:---:|---|:---:|---|
+| **16** | **Counterfactual Explorer** (8.1) | ~3 Tage | schließt Artikel-Lücke |
+| **17** | **LTL-Model-Checker** (8.2) | ~3 Tage | schließt Artikel-Lücke |
+| **18** | **Vollständige AQSA-Operatoren** (8.3) | ~3 Tage | schließt Artikel-Lücke |
+| **19** | **Multi-Coder-Modus** (3.7) | ~2 Tage | Kollaboration |
+| **20** | **PyInstaller-Paketierung** | ~1 Tag | Komfort |
+| **21** | **API-Key-Verschlüsselung + PII-Filter** (7.1, 7.3) | ~3 Tage | Datenschutz |
+| **22** | **CNF-Normalisierung** | ~2–3 Tage | Analyse-Werkzeug |
+
+---
+
+## Drei Punkte, die ich besonders hervorheben würde
+
+### 1. **API-Antwort-Cache** – der unterschätzte Hebel
+
+Bei iterativer Arbeit (Kategorie-Merge, erneutes Training, Anpassung der Frames) wird oft derselbe Turn mehrfach an die API geschickt. Ein Cache würde:
+
+- **API-Kosten senken** (bei 100 Turns × 3 Läufe = 300 Aufrufe → 100 Aufrufe)
+- **Latenz senken** (bei `gpt-4o` spürbar)
+- **Determinismus erhöhen** (gleicher Input → gleiche Antwort)
+
+Umsetzung: `turn_hash = sha256(speaker + utterance + history + established + framing)`. Cache in `project.json` (`api_cache: Dict[hash, response]`). Bei Cache-Treffer wird die Antwort direkt verwendet.
+
+### 2. **Thread-Safety-Audit** – der versteckte Bug-Herd
+
+Worker-Threads rufen `root.after(0, ...)` für UI-Updates. Aber `self._current_readings` wird aus dem Worker nicht verändert, sondern nur im `on_success`-Callback (der im Haupt-Thread läuft). Das ist korrekt. Aber: **die `after`-Callbacks werden nicht synchronisiert**. Wenn ein Callback noch läuft, während der nächste schon feuert, kann es zu Races kommen. Ein Audit mit `threading.Lock` um kritische Sektionen wäre sinnvoll.
+
+Konkret: `ProgressDialog.update_progress()` wird aus dem Worker via `root.after(0, ...)` gerufen. Wenn das Fenster bereits geschlossen ist, kann `TclError` auftreten. Aktuell wird `dialog.finish()` im `on_success`-Callback gerufen – aber die `after`-Queue könnte noch Einträge enthalten, die dann auf ein zerstörtes Widget zugreifen. Das ist ein sporadischer Bug, der nur bei schnellen Läufen auftritt.
+
+### 3. **Konfundierungsanalyse** – die methodologische Pflicht
+
+Die induzierte Grammatik ist emergent aus den Ketten. Aber: sind die Muster **wirklich** soziale Regelstrukturen, oder spiegeln sie nur **Transkript-Länge** und **Sprecherzahl**? Wenn `text1` 7 Turns hat und `text2` 10, dann ist die Wahrscheinlichkeit, dass `KBBd → VBBd` (3× in allen Ketten) zufällig ist, geringer als für ein Muster, das nur in `text2` vorkommt. Eine einfache Konfundierungsanalyse würde zeigen:
+
+- Korrelation zwischen Transkript-Länge und Muster-Häufigkeit
+- Korrelation zwischen Sprecherzahl und Muster-Häufigkeit
+- „Bereinigte" Häufigkeit (adjustiert nach Länge)
+
+Das wäre ein wertvoller Beitrag zur methodologischen Diskussion – und ein anderer Blick auf die Daten als die reine Statistik.
+
+---
+
+## Zusammenfassung
+
+Die ursprüngliche Lücke („was fehlt noch?") ist mit den Punkten I–V und den Empfehlungen 1–7 **nicht erschöpft**. Es gibt:
+
+- **Technische Optimierungen** (Cache, Retry-Jitter, File-Lock, Snapshots) – schnell umsetzbar, hoher Alltagsnutzen
+- **Methodologische Analysen** (Chi²-Test, Kreuzvalidierung, Bootstrap-KI, Konfundierung) – für Publikationsqualität
+- **Artikel-Lücken** (Counterfactual Explorer, LTL, AQSA, INTERLUDE) – Forschungsprogramme
+- **UX-Konsistenz** (Undo überall, Kontextmenüs, Suche) – Alltagsqualität
+- **Code-Qualität** (Tests, CI, Linting) – langfristige Wartbarkeit
+
+**Der größte Einzelhebel bleibt der CSV-Export** (mit Voll-Grammatik-JSON). Danach: API-Cache, Test-Suite, File-Lock, Snapshots – zusammen ~4–5 Tage, die die Anwendung von „funktioniert" zu „zuverlässig nutzbar" bringen.
+

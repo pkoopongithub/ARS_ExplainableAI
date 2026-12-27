@@ -1,0 +1,29 @@
+#!/bin/bash
+# ARSXAI – Startdatei für macOS
+#
+# Voraussetzungen:
+#   - Python 3.8+ installiert (z.B. über python.org oder Homebrew)
+#   - Alle Anwendungsdateien im selben Ordner wie diese Datei
+#
+# Nach dem ersten Herunterladen: im Finder mit Rechtsklick → Öffnen
+# bestätigen, damit macOS die Datei als ausführbar akzeptiert.
+
+cd "$(dirname "$0")"
+
+# Python-3-Interpreter suchen
+if command -v python3 >/dev/null 2>&1; then
+    PYTHON=python3
+elif command -v python >/dev/null 2>&1; then
+    PYTHON=python
+else
+    osascript -e 'display dialog "Python wurde nicht gefunden.\n\nBitte installieren Sie Python 3.8 oder neuer von https://www.python.org/downloads/ und starten Sie diese Datei erneut." buttons {"OK"} default button 1 with icon stop'
+    exit 1
+fi
+
+# Anwendung starten
+"$PYTHON" "arsxai_app.py"
+
+# Bei Fehler: Fenster offen halten, damit die Meldung sichtbar bleibt
+if [ $? -ne 0 ]; then
+    osascript -e 'display dialog "Die Anwendung wurde unerwartet beendet.\n\nBitte prüfen Sie, ob alle Dateien im selben Ordner liegen und ob die Abhängigkeiten installiert sind (siehe README.md)." buttons {"OK"} default button 1 with icon caution'
+fi

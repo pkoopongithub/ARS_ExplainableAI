@@ -1,0 +1,14 @@
+{
+  "_kommentar": "Vorlage. Die echte config.json wird beim ersten Start automatisch angelegt.",
+  "api_key": null,
+  "api_key_saved": false,
+  "model": "gpt-4o-mini",
+  "base_url": "https://api.openai.com/v1/chat/completions",
+  "last_project": null,
+  "recent_projects": [],
+  "font_size": 11,
+  "word_wrap": true,
+  "show_tooltips": true,
+  "autosave_minutes": 5,
+  "schema_version": 1
+}
